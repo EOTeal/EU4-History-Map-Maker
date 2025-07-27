@@ -326,7 +326,9 @@ class Province:
 
             # Look for data from attribute in history:
             if self.province_id in self.eu4.provinces_history:
-                value = self.eu4.provinces_history.get_value(self.province_id, str(self.date), attribute)
+                value = self.eu4.provinces_history.get_value(self.province_id,
+                                                             str(self.date),
+                                                             attribute)
 
             # Turn certain strings into special objects:
             if attribute in ("owner", "controller", "tribal_owner"):

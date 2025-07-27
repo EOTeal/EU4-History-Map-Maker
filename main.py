@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 from decorators import print_time
 from eu4 import EU4
 from game_directory import GameDir
+from logger import log_this
 
 class ImageMap:
     '''
@@ -570,106 +571,120 @@ def make_map(game_directory,
             owner = province.owner
 
             if is_included_country(owner):
-                government_reforms = owner.government_reforms
+                reforms = owner.government_reforms
 
                 def sort_government_reforms(item):
                     if item[0] == "government":
                         return 0
 
-                    government = government_reforms["government"]
+                    government = reforms["government"]
                     government_reform_tiers = list(eu4.governments[government].keys())
 
                     return government_reform_tiers.index(item[0]) + 1
 
-                government_reforms = dict(sorted(government_reforms.items(),
-                                                 key=sort_government_reforms))
+                reforms = dict(sorted(reforms.items(),
+                               key=sort_government_reforms))
 
                 # Remove boring ET reforms:
                 for i in range(1, 11):
-                    government_reforms.pop(f"early_reform_level_{i}", None)
+                    reforms.pop(f"early_reform_level_{i}", None)
 
-                new_color = get_color_from_string(str(government_reforms))
+                new_color = get_color_from_string(str(reforms))
 
                 if new_color not in map_colors:
-                    values = list(government_reforms.values())
+                    values = list(reforms.values())
 
-                    # Custom government names:
-                    if   (government_reforms.get('deliberative_assembly') == 'parliamentary_reform' and
-                          government_reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
-                          government_reforms.get('separation_of_power') == 'legislative_houses_reform' and
-                          government_reforms.get('parliament_electorate_monarchy') == 'elected_parliament'):
+                    # Custom government types:
+                    if   (reforms.get('deliberative_assembly') == 'parliamentary_reform' and
+                          reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
+                          reforms.get('separation_of_power') == 'legislative_houses_reform' and
+                          reforms.get('parliament_electorate_monarchy') == 'elected_parliament'):
+                        # new_color = (247, 240, 87)
                         map_colors[new_color] = "Constitutional Monarchy"
-                    elif (government_reforms.get('deliberative_assembly') == 'parliamentary_reform' and
-                          government_reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
-                          government_reforms.get('separation_of_power') == 'legislative_houses_reform' and
-                          government_reforms.get('parliament_electorate_monarchy') == 'landed_parliament'):
+                    elif (reforms.get('deliberative_assembly') == 'parliamentary_reform' and
+                          reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
+                          reforms.get('separation_of_power') == 'legislative_houses_reform' and
+                          reforms.get('parliament_electorate_monarchy') == 'landed_parliament'):
+                        # new_color = (174, 118, 163)
                         map_colors[new_color] = "Semi-const. Monarchy"
-                    elif (government_reforms.get('deliberative_assembly') == 'parliamentary_reform' and
-                          government_reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
-                          government_reforms.get('separation_of_power') == 'legislative_houses_reform' and
-                          government_reforms.get('parliament_electorate_monarchy') == 'appointed_parliament'):
+                    elif (reforms.get('deliberative_assembly') == 'parliamentary_reform' and
+                          reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
+                          reforms.get('separation_of_power') == 'legislative_houses_reform' and
+                          reforms.get('parliament_electorate_monarchy') == 'appointed_parliament'):
+                        # new_color = (136, 46, 255)
                         map_colors[new_color] = "Aristocratic Monarchy"
-                    elif (government_reforms.get('deliberative_assembly') == 'royal_decree_reform' and
-                          government_reforms.get('absolute_rule_vs_constitutional') == 'letat_cest_moi_reform' and
-                          government_reforms.get('separation_of_power') == 'political_absolutism_reform' and
-                          government_reforms.get('parliament_electorate_monarchy') == 'authoritarian_rule'):
+                    elif (reforms.get('deliberative_assembly') == 'royal_decree_reform' and
+                          reforms.get('absolute_rule_vs_constitutional') == 'letat_cest_moi_reform' and
+                          reforms.get('separation_of_power') == 'political_absolutism_reform' and
+                          reforms.get('parliament_electorate_monarchy') == 'authoritarian_rule'):
+                        # new_color = (136, 46, 114)
                         map_colors[new_color] = "Absolute Monarchy"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
-                          government_reforms.get('office_selection') == 'universal_suffrage_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'reinforce_republican_values_reform' and
-                          government_reforms.get('political_parties_republic') in ('multi_party_system', 'two_party_system')):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
+                          reforms.get('office_selection') == 'universal_suffrage_reform' and
+                          reforms.get('question_of_dictatorship') == 'reinforce_republican_values_reform' and
+                          reforms.get('political_parties_republic') in ('multi_party_system', 'two_party_system')):
+                        # new_color = (25, 101, 176)
                         map_colors[new_color] = "Democratic Republic"
-                    elif (government_reforms.get('parliamentary_vs_presidential') in ('presidential_reform', 'parliamentary_reform') and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') == 'single_party_system' and
-                          government_reforms.get('ruling_class_republic') in ('democracy_reform', 'oligarchic_reform')):
+                    elif (reforms.get('parliamentary_vs_presidential') in ('presidential_reform', 'parliamentary_reform') and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') == 'single_party_system' and
+                          reforms.get('ruling_class_republic') in ('democracy_reform', 'oligarchic_reform')):
+                        # new_color = (123, 176, 223)
                         map_colors[new_color] = "Flawed Democracy"
-                    elif (government_reforms.get('oligarchy_merchant_class_noble_elite') in ('trade_company_government', 'colonial_oligarchy_reform') and
-                          government_reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
-                          government_reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') == 'colonial_oppression_system'):
+                    elif (reforms.get('oligarchy_merchant_class_noble_elite') in ('trade_company_government', 'colonial_oligarchy_reform') and
+                          reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
+                          reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') == 'colonial_oppression_system'):
+                        # new_color = (119, 119, 119)
                         map_colors[new_color] = "Oppressive Colony"
-                    elif (government_reforms.get('oligarchy_merchant_class_noble_elite') in ('trade_company_government', 'colonial_oligarchy_reform') and
-                          government_reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
-                          government_reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') == 'single_party_system'):
+                    elif (reforms.get('oligarchy_merchant_class_noble_elite') in ('trade_company_government', 'colonial_oligarchy_reform') and
+                          reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
+                          reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') == 'single_party_system'):
+                        # new_color = (192, 192, 192)
                         map_colors[new_color] = "Colony"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          government_reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') == 'single_party_system' and
-                          government_reforms.get('ruling_class_republic') == 'military_government'):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
+                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') == 'single_party_system' and
+                          reforms.get('ruling_class_republic') == 'military_government'):
+                        # new_color = (202, 225, 172)
                         map_colors[new_color] = "Military Junta"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          government_reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
-                          government_reforms.get('ruling_class_republic') == 'military_government'):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
+                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
+                          reforms.get('ruling_class_republic') == 'military_government'):
+                        # new_color = (137, 153, 117)
                         map_colors[new_color] = "Military Dictatorship"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          government_reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') == 'single_party_system' and
-                          government_reforms.get('ruling_class_republic') == 'communist_government'):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
+                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') == 'single_party_system' and
+                          reforms.get('ruling_class_republic') == 'communist_government'):
+                        # new_color = (219, 6, 11)
                         map_colors[new_color] = "Socalist Republic"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          government_reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
-                          government_reforms.get('ruling_class_republic') == 'communist_government'):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
+                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
+                          reforms.get('ruling_class_republic') == 'communist_government'):
+                        # new_color = (113, 25, 14)
                         map_colors[new_color] = "Communist Dictatorship"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          government_reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
-                          government_reforms.get('ruling_class_republic') == 'fascist_government'):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
+                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
+                          reforms.get('ruling_class_republic') == 'fascist_government'):
+                        # new_color = (20, 20, 20)
                         map_colors[new_color] = "Fascist Dictatorship"
-                    elif (government_reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          government_reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
-                          government_reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          government_reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule')):
+                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
+                          reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
+                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
+                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule')):
+                        # new_color = (60, 60, 60)
                         map_colors[new_color] = "Dictatorial Republic"
                     # Fallbacks:
                     elif len(values) == 1:
@@ -811,6 +826,8 @@ def make_map(game_directory,
                 center = (int(center[0]), int(center[1]))
 
                 image.paste(center, image_path=os.path.join(root_path, "star.bmp"))
+            else:
+                log_this(f'{country.tag} ({country.name}) does not own its capital.')
 
     @print_time
     def adjacencies_layer_loop():

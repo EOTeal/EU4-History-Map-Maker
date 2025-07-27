@@ -6,10 +6,8 @@ import re
 import json
 import os
 
+from logger import log_this
 from date import Date
-
-ERROR_LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "error.log")
-open(ERROR_LOG_PATH, "w", encoding="ansi").close() # Create empty file
 
 def convert_paradoxscript_to_json(string, is_history_file=False):
     '''
@@ -100,8 +98,7 @@ def convert_paradoxscript_to_json(string, is_history_file=False):
     except json.decoder.JSONDecodeError as e:
         json_elements = []
 
-        with open(ERROR_LOG_PATH, "a", encoding="ansi") as fp:
-            fp.write(f'{e}:\n{string}\n')
+        log_this(f'{e}:\n{string}')
 
     if is_history_file:
         # All entries outside a date block are considered "1.1.1" (technically "2.1.1" in-game)
