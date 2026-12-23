@@ -72,16 +72,16 @@ def convert_paradoxscript_to_json(string, is_history_file=False):
                     string)
 
     # Separators
-    string = re.sub(r'(?<!\\)"\s*"', '","', string)
-    string = re.sub(r'(?<!\\)"\s*{', '",{', string)
-    string = re.sub(r'(?<!\\)}\s*"', '},"', string)
-    string = re.sub(r'(?<!\\)}\s*{', '},{', string)
+    string = re.sub(r'(?<!\\)"\s*"', '", "', string)
+    string = re.sub(r'(?<!\\)"\s*{', '", {', string)
+    string = re.sub(r'(?<!\\)}\s*"', '}, "', string)
+    string = re.sub(r'(?<!\\)}\s*{', '}, {', string)
 
     # Close any un-closed brackets
     while string.count("{") > string.count("}"):
         string += "}"
-    while string.count("{") < string.count("}"):
-        string = "{" + string
+    # while string.count("{") < string.count("}"):
+    #     string = "{" + string
 
     # These break it, so 'Laaazy solution' time
     string = re.sub(r'(?<=\s)"monarch_names": \[([\s\S]*?)\]', '"monarch_names": []', string)

@@ -321,9 +321,7 @@ class Subjects:
                     if match[0] != "dependency":
                         subject["relation"] = match[0]
 
-                        if match[0] == "vassal":
-                            subject["subject_type"] = match[0]
-                        elif match[0] == "march":
+                        if match[0] in ("vassal", "march"):
                             subject["subject_type"] = match[0]
                         elif match[0] == "union":
                             subject["subject_type"] = "personal_union"
@@ -363,3 +361,23 @@ class Subjects:
                 return subject
 
         return None
+
+    def get_all_subjects(self, date):
+        '''
+        Returns a list of all subjects present during the given date.
+        '''
+        subjects = []
+        date = re.search(r"(\d*)\.(\d*)\.(\d*)", date)
+        date = date[1].zfill(4) + date[2].zfill(2) + date[3].zfill(2)
+
+        for subject in (sub for sub in self.subjects if sub["subject_type"]):
+            start_date = re.search(r"(\d*)\.(\d*)\.(\d*)", subject["start_date"])
+            start_date = start_date[1].zfill(4) + start_date[2].zfill(2) + start_date[3].zfill(2)
+
+            end_date = re.search(r"(\d*)\.(\d*)\.(\d*)", subject["end_date"])
+            end_date = end_date[1].zfill(4) + end_date[2].zfill(2) + end_date[3].zfill(2)
+
+            if start_date <= date < end_date:
+                subjects.append(subject)
+
+        return subjects

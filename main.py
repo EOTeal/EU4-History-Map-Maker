@@ -12,7 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 from decorators import print_time
 from eu4 import EU4
 from game_directory import GameDir
-from logger import log_this
+from logger import log_this, log_this_once
+from date import Date
 
 class ImageMap:
     '''
@@ -84,29 +85,29 @@ class ImageMap:
                 self.pixel_list[i] = self.color_pointers_striped[color]
 
             try:
-                left_color = self.pixel_data[x - 1, y]
+                color_left_of_current = self.pixel_data[x - 1, y]
             except IndexError:
-                left_color = None
+                color_left_of_current = None
 
             try:
-                abve_color = self.pixel_data[x, y - 1]
+                color_above_current = self.pixel_data[x, y - 1]
             except IndexError:
-                abve_color = None
+                color_above_current = None
 
             # Add pointers for border pixels:
-            if left_color and left_color != color:
-                self.color_bordering_pixels[left_color].setdefault(color, list(left_color))
-                self.color_bordering_pixels[color].setdefault(left_color, list(color))
+            if color_left_of_current and color_left_of_current != color:
+                self.color_bordering_pixels[color_left_of_current].setdefault(color, list(color_left_of_current))
+                self.color_bordering_pixels[color].setdefault(color_left_of_current, list(color))
 
-                self.pixel_list[i - 1] = self.color_bordering_pixels[left_color][color]
-                self.pixel_list[i] = self.color_bordering_pixels[color][left_color]
+                self.pixel_list[i - 1] = self.color_bordering_pixels[color_left_of_current][color]
+                self.pixel_list[i] = self.color_bordering_pixels[color][color_left_of_current]
 
-            if abve_color and abve_color != color:
-                self.color_bordering_pixels[abve_color].setdefault(color, list(abve_color))
-                self.color_bordering_pixels[color].setdefault(abve_color, list(color))
+            if color_above_current and color_above_current != color:
+                self.color_bordering_pixels[color_above_current].setdefault(color, list(color_above_current))
+                self.color_bordering_pixels[color].setdefault(color_above_current, list(color))
 
-                self.pixel_list[i - width] = self.color_bordering_pixels[abve_color][color]
-                self.pixel_list[i] = self.color_bordering_pixels[color][abve_color]
+                self.pixel_list[i - width] = self.color_bordering_pixels[color_above_current][color]
+                self.pixel_list[i] = self.color_bordering_pixels[color][color_above_current]
 
             # Note which pixel coordinates belong to which color:
             self.color_contained_pixels[color].append((x, y))
@@ -547,6 +548,12 @@ def make_map(game_directory,
             new_color = get_color_from_string(province.region)
             map_colors[new_color] = eu4.localisation[province.region] or str(province.region)
 
+        # Terrain:
+        elif context == "terrain":
+            if eu4.terrains.has_terrain_override(province.province_id):
+                new_color = eu4.terrains.get_color(province.province_id)
+                map_colors[new_color] = eu4.localisation[province.terrain] or province.terrain
+
         # Cores:
         elif context == "cores":
             cores = province.cores
@@ -594,100 +601,7 @@ def make_map(game_directory,
                 if new_color not in map_colors:
                     values = list(reforms.values())
 
-                    # Custom government types:
-                    if   (reforms.get('deliberative_assembly') == 'parliamentary_reform' and
-                          reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
-                          reforms.get('separation_of_power') == 'legislative_houses_reform' and
-                          reforms.get('parliament_electorate_monarchy') == 'elected_parliament'):
-                        # new_color = (247, 240, 87)
-                        map_colors[new_color] = "Constitutional Monarchy"
-                    elif (reforms.get('deliberative_assembly') == 'parliamentary_reform' and
-                          reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
-                          reforms.get('separation_of_power') == 'legislative_houses_reform' and
-                          reforms.get('parliament_electorate_monarchy') == 'landed_parliament'):
-                        # new_color = (174, 118, 163)
-                        map_colors[new_color] = "Semi-const. Monarchy"
-                    elif (reforms.get('deliberative_assembly') == 'parliamentary_reform' and
-                          reforms.get('absolute_rule_vs_constitutional') == 'regional_representation_reform' and
-                          reforms.get('separation_of_power') == 'legislative_houses_reform' and
-                          reforms.get('parliament_electorate_monarchy') == 'appointed_parliament'):
-                        # new_color = (136, 46, 255)
-                        map_colors[new_color] = "Aristocratic Monarchy"
-                    elif (reforms.get('deliberative_assembly') == 'royal_decree_reform' and
-                          reforms.get('absolute_rule_vs_constitutional') == 'letat_cest_moi_reform' and
-                          reforms.get('separation_of_power') == 'political_absolutism_reform' and
-                          reforms.get('parliament_electorate_monarchy') == 'authoritarian_rule'):
-                        # new_color = (136, 46, 114)
-                        map_colors[new_color] = "Absolute Monarchy"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
-                          reforms.get('office_selection') == 'universal_suffrage_reform' and
-                          reforms.get('question_of_dictatorship') == 'reinforce_republican_values_reform' and
-                          reforms.get('political_parties_republic') in ('multi_party_system', 'two_party_system')):
-                        # new_color = (25, 101, 176)
-                        map_colors[new_color] = "Democratic Republic"
-                    elif (reforms.get('parliamentary_vs_presidential') in ('presidential_reform', 'parliamentary_reform') and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') == 'single_party_system' and
-                          reforms.get('ruling_class_republic') in ('democracy_reform', 'oligarchic_reform')):
-                        # new_color = (123, 176, 223)
-                        map_colors[new_color] = "Flawed Democracy"
-                    elif (reforms.get('oligarchy_merchant_class_noble_elite') in ('trade_company_government', 'colonial_oligarchy_reform') and
-                          reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
-                          reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') == 'colonial_oppression_system'):
-                        # new_color = (119, 119, 119)
-                        map_colors[new_color] = "Oppressive Colony"
-                    elif (reforms.get('oligarchy_merchant_class_noble_elite') in ('trade_company_government', 'colonial_oligarchy_reform') and
-                          reforms.get('parliamentary_vs_presidential') == 'parliamentary_reform' and
-                          reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') == 'single_party_system'):
-                        # new_color = (192, 192, 192)
-                        map_colors[new_color] = "Colony"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') == 'single_party_system' and
-                          reforms.get('ruling_class_republic') == 'military_government'):
-                        # new_color = (202, 225, 172)
-                        map_colors[new_color] = "Military Junta"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
-                          reforms.get('ruling_class_republic') == 'military_government'):
-                        # new_color = (137, 153, 117)
-                        map_colors[new_color] = "Military Dictatorship"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') == 'single_party_system' and
-                          reforms.get('ruling_class_republic') == 'communist_government'):
-                        # new_color = (219, 6, 11)
-                        map_colors[new_color] = "Socalist Republic"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
-                          reforms.get('ruling_class_republic') == 'communist_government'):
-                        # new_color = (113, 25, 14)
-                        map_colors[new_color] = "Communist Dictatorship"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          reforms.get('office_selection') == 'appointment_by_committee_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule') and
-                          reforms.get('ruling_class_republic') == 'fascist_government'):
-                        # new_color = (20, 20, 20)
-                        map_colors[new_color] = "Fascist Dictatorship"
-                    elif (reforms.get('parliamentary_vs_presidential') == 'presidential_reform' and
-                          reforms.get('office_selection') == 'bureaucratic_aparatus_reform' and
-                          reforms.get('question_of_dictatorship') == 'strengthen_executive_powers_reform' and
-                          reforms.get('political_parties_republic') in ('dictatorial_rule', 'totalitarian_rule')):
-                        # new_color = (60, 60, 60)
-                        map_colors[new_color] = "Dictatorial Republic"
-                    # Fallbacks:
-                    elif len(values) == 1:
+                    if len(values) == 1:
                         map_colors[new_color] = eu4.localisation[values[0]] or values[0]
                     elif len(values) >= 2:
                         map_colors[new_color] = eu4.localisation[values[1]] or values[1]
@@ -715,6 +629,23 @@ def make_map(game_directory,
                     new_color = get_color_from_string(str(culture))
 
                 map_colors[new_color] = eu4.localisation[culture.name] or culture.name
+
+        # Accepted culture:
+        elif context == "accepted_culture":
+            culture = province.culture
+            primary_culture = province.owner.primary_culture
+            accepted_cultures = province.owner.accepted_cultures or []
+
+            if culture:
+                if culture == primary_culture:
+                    new_color = (70, 255, 70)
+                    map_colors[new_color] = "Primary culture"
+                elif culture in accepted_cultures or (province.owner.government_rank == 3 and culture.culture_group == primary_culture.culture_group):
+                    new_color = (255, 255, 70)
+                    map_colors[new_color] = "Accepted culture"
+                else:
+                    new_color = (255, 70, 70)
+                    map_colors[new_color] = "Non-accepted culture"
 
         # Otherwise, color province according to the attribute if found in history:
         else:
@@ -784,10 +715,13 @@ def make_map(game_directory,
 
                 # Color external country borders with overlord's color:
                 if (border_color == "overlord" and
+                    hasattr(attribute, "overlord") and
                     is_included_country(attribute) and
                     attribute.overlord.exists()):
                     if attribute != attr:
                         new_border_color = attribute.overlord.color
+
+                        log_this_once(f'{attribute.name} ({attribute.tag}) is a {attribute.subject_type} of {attribute.overlord.name} ({attribute.overlord.tag}).')
                     else:
                         new_border_color = (64, 64, 64)
                 # Color area borders with unique colors:
@@ -827,7 +761,7 @@ def make_map(game_directory,
 
                 image.paste(center, image_path=os.path.join(root_path, "star.bmp"))
             else:
-                log_this(f'{country.tag} ({country.name}) does not own its capital.')
+                log_this(f'{country.name} ({country.tag}) does not own its capital.')
 
     @print_time
     def adjacencies_layer_loop():
@@ -910,14 +844,14 @@ def make_map(game_directory,
                     value = [value]
 
                 for i, attr in enumerate(value.copy()):
-                    value[i] = text_attribute \
-                               if isinstance(text_attribute, list) \
-                               else [text_attribute]
+                    # value[i] = text_attribute \
+                               # if isinstance(text_attribute, list) \
+                               # else [text_attribute]
 
                     if attr is True:
-                        value[i] += " = yes"
+                        value[i] += f"{text_attribute} = yes"
                     elif attr is False:
-                        value[i] += " = no"
+                        value[i] += f"{text_attribute} = no"
 
                 text = ", ".join(str(attr) for attr in value)
 
@@ -1091,3 +1025,63 @@ def make_map(game_directory,
     return_image = image.save(filename)
 
     return return_image
+
+@print_time
+def make_gif(game_directory,
+             image=None,
+             crop=None,
+             scale=1,
+             filename="",
+             start_date="1444.11.11",
+             end_date="1500.1.1",
+             primary_color="owner",
+             secondary_color="controller",
+             border_color="overlord",
+             text_attribute="",
+             target_country=None,
+             add_text_date=False,
+             add_country_names=False,
+             add_roads=False,
+             add_rivers=False,
+             add_legend=False,
+             frame_duration=200):
+    '''
+    Creates a gif of maps with the given parameters.
+    '''
+    maps = []
+    date = Date(start_date)
+
+    while date < Date(end_date):
+        tmp_map = make_map(game_directory,
+                           image,
+                           crop,
+                           scale,
+                           filename,
+                           str(date),
+                           primary_color,
+                           secondary_color,
+                           border_color,
+                           text_attribute,
+                           target_country,
+                           add_text_date,
+                           add_country_names,
+                           add_roads,
+                           add_rivers,
+                           add_legend)
+
+        maps.append(tmp_map)
+        date = date.next_month()
+
+    # Save file:
+    if not filename:
+        root_path = os.path.dirname(os.path.abspath(__file__))
+        output_path = os.path.join(root_path, "output")
+
+        if not os.path.isdir(output_path):
+            os.mkdir(output_path)
+
+        filename = os.path.join(output_path, hashlib.sha256(maps[0].tobytes()).hexdigest() + ".gif")
+
+    maps[0].save(filename, save_all=True, append_images=maps[1:], duration=frame_duration, loop=0)
+
+    return maps[0]

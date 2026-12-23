@@ -20,10 +20,11 @@ def print_time(func):
         result = func(*args, **kwargs)
 
         if HAS_RICH:
-            print(f"Finished [bright_yellow]{func.__qualname__}[/bright_yellow]", end=" ")
+            print(f"Running [bright_yellow]{func.__qualname__}[/bright_yellow]", end=" ")
             print(f"(took [bright_yellow]{time.time() - start_time:.2f}s[/bright_yellow])")
         else:
-            print(f"Finished {func.__qualname__!r} (took {time.time() - start_time:.2f}s)")
+            print(f"Running {func.__qualname__}", end=" ")
+            print(f"(took {time.time() - start_time:.2f}s)")
 
         return result
 

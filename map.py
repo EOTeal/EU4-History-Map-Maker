@@ -4,6 +4,8 @@ Module includes classes that read and collect data found in the "map" folder of 
 
 import re
 
+from paradoxscript_to_json import ParadoxScript
+
 class Adjacencies:
     '''
     Creates an object that handles in-game adjacencies (crossings),
@@ -76,12 +78,24 @@ class Climate:
     '''
     def __init__(self, game_directory):
         self.path = game_directory.get_path("map/climate.txt")
+        self.climates = {}
+        self.provinces = {}
 
         with open(self.path, encoding="ansi") as fp:
             content = re.sub("#.*", "", fp.read())
 
-            self.impassables = re.search(r"impassable\s*=\s*{([\s\S]*?)}", content).group(1)
-            self.impassables = [int(province_id) for province_id in self.impassables.split()]
+            for match in re.finditer(r"(\S+)\s*=\s*\{([^\}]*)\}", content):
+                climate = match.group(1)
+                provinces = [int(province_id) for province_id in match.group(2).split()]
+
+                self.climates[climate] = provinces
+
+                for province_id in provinces:
+                    self.provinces[province_id] = climate
+
+    def get_climate(self, province_id):
+        '''Returns climate of given province.'''
+        return self.provinces.get(province_id)
 
 class Continent:
     '''
@@ -253,3 +267,41 @@ class Region:
     def get_region(self, area):
         '''Returns region containing the given area.'''
         return self.areas.get(area)
+
+class Terrain:
+    '''
+    Creates an object that handles in-game terrain, as defined in "map/terrain.txt".
+    '''
+    def __init__(self, game_directory):
+        self.path = game_directory.get_path("map/terrain.txt")
+        self.terrains = {}
+        self.provinces = {}
+
+        ps = ParadoxScript(self.path)
+
+        for terrain in ps.get_keys("categories"):
+            color = ps.get_value("categories", terrain, "color")
+            color = color[0] if color and isinstance(color[0], list) else color
+
+            self.terrains[terrain] = {
+                "color": tuple(color),
+                "provinces": ps.get_value("categories", terrain, "terrain_override")
+            }
+
+            for province_id in self.terrains[terrain]["provinces"]:
+                self.provinces[province_id] = terrain or None
+
+    def has_terrain_override(self, province_id):
+        '''Returns true if given province has a terrain override.'''
+        return province_id in self.provinces
+
+    def get_terrain(self, province_id):
+        '''Returns terrain of given province.'''
+        return self.provinces.get(province_id)
+
+    def get_color(self, province_id):
+        '''Returns color of given province's terrain type.'''
+        if not self.has_terrain_override(province_id):
+            return None
+
+        return self.terrains[self.get_terrain(province_id)]["color"]

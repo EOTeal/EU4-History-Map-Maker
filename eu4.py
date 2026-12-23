@@ -8,7 +8,8 @@ from decorators import print_time
 from game_directory import GameDir
 from history import History, Subjects
 from localisation import Localisation
-from map import Adjacencies, Area, Climate, Continent, Default, Definition, Positions, Region
+from map import Adjacencies, Area, Climate, Continent, Default, Definition, Positions, Region, \
+                Terrain
 
 class EU4:
     '''
@@ -46,6 +47,7 @@ class EU4:
         self.definition = Definition(game_directory)
         self.positions = Positions(game_directory)
         self.regions = Region(game_directory)
+        self.terrains = Terrain(game_directory)
         self.subjects = Subjects(game_directory)
 
         self.country_dict = {}
@@ -202,16 +204,20 @@ class Country:
         if attribute == "color":
             self.attributes[attribute] = self.eu4.country_def[self.tag]["color"]
 
-        elif attribute == "overlord":
+        elif attribute in ("overlord", "subject_type"):
             subject_relationship = self.eu4.subjects.get_overlord(self.tag, str(self.date))
 
-            if subject_relationship:
-                overlord = self.eu4.country(subject_relationship["first"])
-                overlord.subjects.append(self)
+            if attribute == "overlord":
+                if subject_relationship:
+                    overlord = self.eu4.country(subject_relationship["first"])
+                    overlord.subjects.append(self)
 
-                self.attributes[attribute] = overlord
+                    self.attributes[attribute] = overlord
+                else:
+                    self.attributes[attribute] = self.eu4.country(None)
             else:
-                self.attributes[attribute] = self.eu4.country(None)
+                self.attributes[attribute] = subject_relationship["subject_type"] \
+                                             if subject_relationship else None
 
         elif attribute == "name":
             self.attributes[attribute] = self.eu4.localisation[self.tag]
@@ -290,6 +296,9 @@ class Province:
         elif attribute == "region":
             self.attributes[attribute] = self.eu4.regions.get_region(self.area)
 
+        elif attribute == "terrain":
+            self.attributes[attribute] = self.eu4.terrains.get_terrain(self.province_id)
+
         elif attribute == "names":
             self.attributes[attribute] = self.eu4.province_names.get(self.province_id, {})
 
@@ -358,7 +367,7 @@ class Province:
         '''
         Returns 'True' if province is an impassable desert/mountain province.
         '''
-        return self.province_id in self.eu4.climate.impassables
+        return self.eu4.climate.get_climate(self.province_id) == "impassable"
 
     def is_sea(self):
         '''
